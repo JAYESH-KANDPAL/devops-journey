@@ -1,0 +1,73 @@
+name: CI/CD
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: quote-api
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Run pytest
+        run: pytest
+
+  build-and-push:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Lowercase repository owner
+        id: owner
+        run: echo "name=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push quote-api
+        uses: docker/build-push-action@v6
+        with:
+          context: ./quote-api
+          push: true
+          tags: |
+            ghcr.io/${{ steps.owner.outputs.name }}/quote-api:${{ github.sha }}
+            ghcr.io/${{ steps.owner.outputs.name }}/quote-api:latest
+
+      - name: Build and push portfolio-frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./final-project/frontend
+          push: true
+          tags: |
+            ghcr.io/${{ steps.owner.outputs.name }}/portfolio-frontend:${{ github.sha }}
+            ghcr.io/${{ steps.owner.outputs.name }}/portfolio-frontend:latest
