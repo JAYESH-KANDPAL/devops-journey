@@ -1,0 +1,12 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+.git/
+.github/
+test_app.py
+requirements-dev.txt
+README.md
+*.log
